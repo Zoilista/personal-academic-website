@@ -6,6 +6,8 @@ import {
   BookOpen,
   NotebookPen,
   ArrowUpRight,
+  Plus,
+  Pencil,
 } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
@@ -28,6 +30,29 @@ const typeIcons: Record<string, typeof FileText> = {
   RESEARCH: FlaskConical,
 };
 
+function getTitle(translations: unknown) {
+  if (
+    typeof translations !== "object" ||
+    translations === null ||
+    !("tr" in translations)
+  ) {
+    return null;
+  }
+
+  const tr = translations.tr;
+
+  if (
+    typeof tr === "object" &&
+    tr !== null &&
+    "title" in tr &&
+    typeof tr.title === "string"
+  ) {
+    return tr.title;
+  }
+
+  return null;
+}
+
 export default async function ContentManagementPage() {
   const [contents, total, published, drafts, archived] = await Promise.all([
     prisma.content.findMany({
@@ -40,6 +65,7 @@ export default async function ContentManagementPage() {
         status: true,
         featured: true,
         updatedAt: true,
+        translations: true,
       },
     }),
     prisma.content.count(),
@@ -62,17 +88,19 @@ export default async function ContentManagementPage() {
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#6aaf86]">
             Content Management
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            İçerikler
-          </h1>
+          <h1 className="text-3xl font-semibold tracking-tight">İçerikler</h1>
           <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">
             Araştırmalarını, ödevlerini ve blog yazılarını tek yerden yönet.
           </p>
         </div>
 
-        <div className="text-sm text-neutral-500 dark:text-neutral-400">
-          Son 50 içerik gösteriliyor
-        </div>
+        <Link
+          href="/admin/content/new"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d3930] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#294d40] dark:bg-[#a7e4c1] dark:text-[#1d3930] dark:hover:bg-[#8fd6ad]"
+        >
+          <Plus className="h-4 w-4" />
+          Yeni içerik
+        </Link>
       </header>
 
       <section className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -96,7 +124,7 @@ export default async function ContentManagementPage() {
           <div>
             <h2 className="font-semibold">Tüm içerikler</h2>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              Veritabanındaki içerik kayıtları
+              Son 50 içerik kaydı
             </p>
           </div>
 
@@ -105,7 +133,7 @@ export default async function ContentManagementPage() {
 
         {contents.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left">
+            <table className="w-full min-w-[850px] text-left">
               <thead>
                 <tr className="border-b border-black/[0.06] text-[11px] uppercase tracking-wider text-neutral-500 dark:border-white/[0.08]">
                   <th className="px-6 py-4 font-medium">İçerik</th>
@@ -113,12 +141,14 @@ export default async function ContentManagementPage() {
                   <th className="px-6 py-4 font-medium">Durum</th>
                   <th className="px-6 py-4 font-medium">Son güncelleme</th>
                   <th className="px-6 py-4 font-medium">Öne çıkan</th>
+                  <th className="px-6 py-4 text-right font-medium">İşlemler</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.07]">
                 {contents.map((content) => {
                   const Icon = typeIcons[content.type] ?? FileText;
+                  const title = getTitle(content.translations);
 
                   return (
                     <tr
@@ -132,11 +162,11 @@ export default async function ContentManagementPage() {
                           </div>
 
                           <div className="min-w-0">
-                            <p className="max-w-[220px] truncate text-sm font-medium">
-                              {content.slug}
+                            <p className="max-w-[240px] truncate text-sm font-medium">
+                              {title || content.slug}
                             </p>
-                            <p className="mt-1 text-[11px] text-neutral-500">
-                              {content.id}
+                            <p className="mt-1 max-w-[240px] truncate text-[11px] text-neutral-500">
+                              /{content.slug}
                             </p>
                           </div>
                         </div>
@@ -179,6 +209,18 @@ export default async function ContentManagementPage() {
                           </span>
                         )}
                       </td>
+
+                      <td className="px-6 py-5">
+                        <div className="flex justify-end">
+                          <Link
+                            href={`/admin/content/${content.id}/edit`}
+                            className="inline-flex items-center gap-2 rounded-lg border border-black/[0.08] px-3 py-2 text-xs font-medium transition hover:border-[#6aaf86] hover:text-[#6aaf86] dark:border-white/[0.1]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Düzenle
+                          </Link>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -196,6 +238,14 @@ export default async function ContentManagementPage() {
               İlk araştırmanı, ödevini veya blog yazını eklediğinde burada
               görüntüleyebilirsin.
             </p>
+
+            <Link
+              href="/admin/content/new"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#1d3930] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#294d40]"
+            >
+              <Plus className="h-4 w-4" />
+              İlk içeriğini oluştur
+            </Link>
           </div>
         )}
       </section>

@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import { Suspense } from "react";
 import {
   ArrowUpRight,
   BookOpen,
@@ -11,7 +12,7 @@ import {
 
 import { prisma } from "@/lib/prisma";
 
-export default async function AdminDashboardPage() {
+async function AdminDashboardContent() {
   const [total, published, drafts, archived, recentContent] =
     await Promise.all([
       prisma.content.count(),
@@ -214,5 +215,30 @@ export default async function AdminDashboardPage() {
         </aside>
       </section>
     </div>
+  );
+}
+
+function DashboardFallback() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="h-20 rounded-2xl bg-neutral-200 dark:bg-white/[0.06]" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-32 rounded-2xl bg-neutral-200 dark:bg-white/[0.06]"
+          />
+        ))}
+      </div>
+      <div className="h-80 rounded-2xl bg-neutral-200 dark:bg-white/[0.06]" />
+    </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <Suspense fallback={<DashboardFallback />}>
+      <AdminDashboardContent />
+    </Suspense>
   );
 }

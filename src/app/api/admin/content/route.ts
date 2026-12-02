@@ -12,29 +12,21 @@ const contentTypes: ContentKind[] = [
   "RESEARCH",
 ];
 
-const publicationStatuses = ["DRAFT", "PUBLISHED", "ARCHIVED"];
+const publicationStatuses = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
 
-export async function POST(request: Request) {
-  await requireAdmin();
+type PublicationStatus = (typeof publicationStatuses)[number];
 
-  const body: unknown = await request.json().catch(() => null);
+function isObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
 
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    Array.isArray(body)
-  ) {
-    return NextResponse.json(
-      { error: "Geçersiz istek verisi." },
-      { status: 400 }
-    );
-  }
-
-  const data = body as Record<string, unknown>;
-
+function validateMetadata(data: Record<string, unknown>) {
   const type = data.type;
-  const slug =
-    typeof data.slug === "string" ? data.slug.trim() : "";
+  const slug = typeof data.slug === "string" ? data.slug.trim() : "";
   const publicationStatus = data.publicationStatus;
   const featured = data.featured ?? false;
 
@@ -42,10 +34,7 @@ export async function POST(request: Request) {
     typeof type !== "string" ||
     !contentTypes.includes(type as ContentKind)
   ) {
-    return NextResponse.json(
-      { error: "Geçersiz içerik türü." },
-      { status: 400 }
-    );
+    return { error: "Geçersiz içerik türü." };
   }
 
   if (
@@ -53,62 +42,87 @@ export async function POST(request: Request) {
     slug.length > 150 ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
   ) {
-    return NextResponse.json(
-      { error: "Geçerli bir URL adresi gir." },
-      { status: 400 }
-    );
+    return { error: "Geçerli bir URL adresi gir." };
   }
 
   if (
     typeof publicationStatus !== "string" ||
-    !publicationStatuses.includes(publicationStatus)
+    !publicationStatuses.includes(publicationStatus as PublicationStatus)
   ) {
-    return NextResponse.json(
-      { error: "Geçersiz yayın durumu." },
-      { status: 400 }
-    );
+    return { error: "Geçersiz yayın durumu." };
   }
 
   if (typeof featured !== "boolean") {
+    return { error: "Öne çıkarma değeri geçersiz." };
+  }
+
+  const validation = validateContentPayload(type as ContentKind, data);
+
+  if (!validation.success) {
+    return {
+      error: "İçerik bilgilerini kontrol et.",
+      details: validation.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    };
+  }
+
+  return {
+    value: {
+      type: type as ContentKind,
+      slug,
+      status: publicationStatus as PublicationStatus,
+      featured,
+      translations: JSON.parse(JSON.stringify(validation.data)),
+    },
+  };
+}
+
+export async function GET() {
+  await requireAdmin();
+
+  const contents = await prisma.content.findMany({
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      slug: true,
+      type: true,
+      status: true,
+      featured: true,
+      createdAt: true,
+      updatedAt: true,
+      publishedAt: true,
+    },
+  });
+
+  return NextResponse.json({ contents });
+}
+
+export async function POST(request: Request) {
+  await requireAdmin();
+
+  const body: unknown = await request.json().catch(() => null);
+
+  if (!isObject(body)) {
     return NextResponse.json(
-      { error: "Öne çıkarma değeri geçersiz." },
+      { error: "Geçersiz istek verisi." },
       { status: 400 }
     );
   }
 
-  const validation = validateContentPayload(
-    type as ContentKind,
-    data
-  );
+  const result = validateMetadata(body);
 
-  if (!validation.success) {
-    return NextResponse.json(
-      {
-        error: "İçerik bilgilerini kontrol et.",
-        details: validation.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      },
-      { status: 400 }
-    );
+  if ("error" in result) {
+    return NextResponse.json(result, { status: 400 });
   }
 
   try {
     const content = await prisma.content.create({
       data: {
-        slug,
-        type: type as ContentKind,
-        status: publicationStatus as
-          | "DRAFT"
-          | "PUBLISHED"
-          | "ARCHIVED",
-        featured,
-        translations: JSON.parse(JSON.stringify(validation.data)),
+        ...result.value,
         publishedAt:
-          publicationStatus === "PUBLISHED"
-            ? new Date()
-            : null,
+          result.value.status === "PUBLISHED" ? new Date() : null,
       },
       select: {
         id: true,
@@ -127,8 +141,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     if (
-      typeof error === "object" &&
-      error !== null &&
+      isObject(error) &&
       "code" in error &&
       error.code === "P2002"
     ) {

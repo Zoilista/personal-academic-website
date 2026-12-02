@@ -20,26 +20,28 @@ export default function AdminHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function handleLogout() {
-    if (loading) return;
 
-    setLoading(true);
+async function handleLogout() {
+  if (loading) return;
 
-    try {
-      const response = await fetch("/api/admin/logout", {
-        method: "POST",
-      });
+  setLoading(true);
 
-      if (!response.ok) {
-        throw new Error("Logout failed");
-      }
+  try {
+    const response = await fetch("/api/admin/logout", {
+      method: "POST",
+    });
 
-      router.replace("/admin/login");
-      router.refresh();
-    } catch {
-      setLoading(false);
+    if (!response.ok) {
+      throw new Error("Logout failed");
     }
+
+    router.replace("/");
+    router.refresh();
+  } catch {
+    setLoading(false);
   }
+}
+
 
   return (
     <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-black/[0.06] bg-[#f5f5f2]/90 px-5 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#111713]/90 sm:px-8">

@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -10,6 +9,9 @@ import {
   FlaskConical,
   NotebookPen,
   Save,
+  FileUp,
+  FileText,
+  X,
 } from "lucide-react";
 
 type ContentType = "ASSIGNMENT" | "BLOG" | "RESEARCH";
@@ -35,6 +37,51 @@ const contentTypes = [
     icon: FlaskConical,
   },
 ];
+
+const courses = [
+  {
+    value: "analysis-1",
+    tr: "Analiz 1",
+    en: "Calculus I",
+  },
+  {
+    value: "abstract-mathematics-1",
+    tr: "Soyut Matematik 1",
+    en: "Abstract Mathematics I",
+  },
+  {
+    value: "linear-algebra-1",
+    tr: "Lineer Cebir 1",
+    en: "Linear Algebra I",
+  },
+  {
+    value: "computer-programming",
+    tr: "Bilgisayarlı Programlama",
+    en: "Computer Programming",
+  },
+  {
+    value: "basic-computer-technologies",
+    tr: "Temel Bilgisayar Teknolojileri",
+    en: "Basic Computer Technologies",
+  },
+  {
+    value: "geometry-1",
+    tr: "Geometri 1",
+    en: "Geometry I",
+  },
+  {
+    value: "introduction-to-university-life",
+    tr: "Üniversite Hayatına Giriş",
+    en: "Introduction to University Life",
+  },
+  {
+    value: "academic-writing",
+    tr: "Akademik Yazım",
+    en: "Academic Writing",
+  },
+];
+
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-black/[0.08] bg-transparent px-4 py-3 text-sm outline-none transition placeholder:text-neutral-400 focus:border-[#6aaf86] dark:border-white/[0.1]";
@@ -81,8 +128,7 @@ export default function NewContentPage() {
   const [tagsTr, setTagsTr] = useState("");
   const [tagsEn, setTagsEn] = useState("");
 
-  const [courseTr, setCourseTr] = useState("");
-  const [courseEn, setCourseEn] = useState("");
+  const [courseSelection, setCourseSelection] = useState("");
   const [courseCode, setCourseCode] = useState("");
   const [semester, setSemester] = useState("");
   const [assignedAt, setAssignedAt] = useState("");
@@ -90,6 +136,11 @@ export default function NewContentPage() {
   const [assignmentStatus, setAssignmentStatus] = useState<
     "completed" | "in-progress" | "upcoming"
   >("upcoming");
+
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [createdContentId, setCreatedContentId] = useState<string | null>(
+    null
+  );
 
   const [categoryTr, setCategoryTr] = useState("");
   const [categoryEn, setCategoryEn] = useState("");
@@ -99,6 +150,37 @@ export default function NewContentPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const selectedCourse = courses.find(
+    (course) => course.value === courseSelection
+  );
+
+  function handlePdfChange(file: File | null) {
+    setError("");
+    setSuccess("");
+
+    if (!file) {
+      setPdfFile(null);
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Yalnızca PDF dosyası yükleyebilirsin.");
+      return;
+    }
+
+    if (file.size === 0) {
+      setError("Seçtiğin PDF dosyası boş.");
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setError("PDF dosyası en fazla 4 MB olabilir.");
+      return;
+    }
+
+    setPdfFile(file);
+  }
 
   function buildPayload() {
     const finalSlug = slug.trim() || createSlug(titleTr);
@@ -122,14 +204,14 @@ export default function NewContentPage() {
           tr: {
             title: titleTr.trim(),
             description: descriptionTr.trim(),
-            course: courseTr.trim(),
+            course: selectedCourse?.tr ?? "",
             tags: splitTags(tagsTr),
             content: [{ type: "paragraph", text: bodyTr.trim() }],
           },
           en: {
             title: titleEn.trim(),
             description: descriptionEn.trim(),
-            course: courseEn.trim(),
+            course: selectedCourse?.en ?? "",
             tags: splitTags(tagsEn),
             content: [{ type: "paragraph", text: bodyEn.trim() }],
           },
@@ -206,64 +288,135 @@ export default function NewContentPage() {
     };
   }
 
+  async function uploadPdf(contentId: string) {
+    if (!pdfFile) return;
+
+    const formData = new FormData();
+    formData.append("file", pdfFile);
+
+    const response = await fetch(
+      `/api/admin/content/${contentId}/files`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.error || "PDF yüklenirken bir hata oluştu."
+      );
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
-    if (!titleTr.trim() || !titleEn.trim()) {
-      setError("Türkçe ve İngilizce başlıkları doldurmalısın.");
-      return;
-    }
+    if (!createdContentId) {
+      if (!titleTr.trim() || !titleEn.trim()) {
+        setError("Türkçe ve İngilizce başlıkları doldurmalısın.");
+        return;
+      }
 
-    if (!bodyTr.trim() || !bodyEn.trim()) {
-      setError("Türkçe ve İngilizce içerik metinlerini doldurmalısın.");
-      return;
-    }
+      if (!bodyTr.trim() || !bodyEn.trim()) {
+        setError("Türkçe ve İngilizce içerik metinlerini doldurmalısın.");
+        return;
+      }
 
-    if (type === "ASSIGNMENT" && (!semester.trim() || !assignedAt)) {
-      setError("Dönem ve veriliş tarihi alanları zorunludur.");
-      return;
-    }
+      if (
+        type === "ASSIGNMENT" &&
+        (!courseSelection || !semester.trim() || !assignedAt)
+      ) {
+        setError("Ders, dönem ve veriliş tarihi alanları zorunludur.");
+        return;
+      }
 
-    if (type === "RESEARCH" && !researchDate) {
-      setError("Araştırma tarihini girmelisin.");
-      return;
+      if (type === "RESEARCH" && !researchDate) {
+        setError("Araştırma tarihini girmelisin.");
+        return;
+      }
+
+      if (type === "ASSIGNMENT" && pdfFile) {
+        if (!pdfFile.name.toLowerCase().endsWith(".pdf")) {
+          setError("Yalnızca PDF dosyası yükleyebilirsin.");
+          return;
+        }
+
+        if (pdfFile.size > MAX_FILE_SIZE) {
+          setError("PDF dosyası en fazla 4 MB olabilir.");
+          return;
+        }
+      }
     }
 
     setLoading(true);
 
     try {
-      const response = await fetch("/api/admin/content", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(buildPayload()),
-      });
+      let contentId = createdContentId;
 
-      const result = await response.json();
+      if (!contentId) {
+        const response = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(buildPayload()),
+        });
 
-      if (!response.ok) {
-        const details = Array.isArray(result.details)
-          ? result.details
-              .map(
-                (item: { field: string; message: string }) =>
-                  `${item.field}: ${item.message}`
-              )
-              .join(" | ")
-          : "";
+        const result = await response.json();
 
-        throw new Error(
-          details
-            ? `${result.error} ${details}`
-            : result.error || "İçerik kaydedilemedi."
-        );
+        if (!response.ok) {
+          const details = Array.isArray(result.details)
+            ? result.details
+                .map(
+                  (item: { field: string; message: string }) =>
+                    `${item.field}: ${item.message}`
+                )
+                .join(" | ")
+            : "";
+
+          throw new Error(
+            details
+              ? `${result.error} ${details}`
+              : result.error || "İçerik kaydedilemedi."
+          );
+        }
+
+        if (typeof result.id !== "string" || !result.id) {
+          throw new Error(
+            "İçerik oluşturuldu ancak sunucudan içerik kimliği alınamadı."
+          );
+        }
+
+        contentId = result.id;
+        setCreatedContentId(contentId);
+      }
+
+      if (type === "ASSIGNMENT" && pdfFile) {
+        // TypeScript: contentId burada kesin olarak string olmalı.
+        if (!contentId) {
+          throw new Error("İçerik kimliği alınamadı.");
+        }
+
+        try {
+          await uploadPdf(contentId);
+        } catch (uploadError) {
+          throw new Error(
+            `Ödev kaydedildi ancak PDF yüklenemedi. ${
+              uploadError instanceof Error
+                ? uploadError.message
+                : "Bilinmeyen bir hata oluştu."
+            } Tekrar Kaydet'e basarak PDF yüklemesini yeniden deneyebilirsin.`
+          );
+        }
       }
 
       setSuccess("İçerik başarıyla kaydedildi.");
-
       router.push("/admin/content");
       router.refresh();
     } catch (err) {
@@ -316,7 +469,8 @@ export default function NewContentPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setType(item.id)}
-                  className={`rounded-xl border p-4 text-left transition ${
+                  disabled={loading || Boolean(createdContentId)}
+                  className={`rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     selected
                       ? "border-[#6aaf86] bg-[#a7e4c1]/10"
                       : "border-black/[0.08] hover:border-[#6aaf86] dark:border-white/[0.1]"
@@ -347,6 +501,7 @@ export default function NewContentPage() {
               </label>
               <input
                 required
+                disabled={Boolean(createdContentId)}
                 value={titleTr}
                 onChange={(event) => setTitleTr(event.target.value)}
                 className={inputClass}
@@ -360,6 +515,7 @@ export default function NewContentPage() {
               </label>
               <input
                 required
+                disabled={Boolean(createdContentId)}
                 value={titleEn}
                 onChange={(event) => setTitleEn(event.target.value)}
                 className={inputClass}
@@ -372,6 +528,7 @@ export default function NewContentPage() {
                 URL adresi (slug)
               </label>
               <input
+                disabled={Boolean(createdContentId)}
                 value={slug}
                 onChange={(event) => setSlug(event.target.value)}
                 className={inputClass}
@@ -387,6 +544,7 @@ export default function NewContentPage() {
                 {type === "BLOG" ? "Özet (Türkçe)" : "Açıklama (Türkçe)"}
               </label>
               <textarea
+                disabled={Boolean(createdContentId)}
                 value={descriptionTr}
                 onChange={(event) => setDescriptionTr(event.target.value)}
                 className={inputClass}
@@ -400,6 +558,7 @@ export default function NewContentPage() {
                 {type === "BLOG" ? "Excerpt (English)" : "Description (English)"}
               </label>
               <textarea
+                disabled={Boolean(createdContentId)}
                 value={descriptionEn}
                 onChange={(event) => setDescriptionEn(event.target.value)}
                 className={inputClass}
@@ -415,35 +574,38 @@ export default function NewContentPage() {
             <h2 className="font-semibold">Ödev bilgileri</h2>
 
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <div>
+              <div className="sm:col-span-2">
                 <label className="text-sm font-medium">
-                  Ders adı (Türkçe)
+                  Ders adı
                 </label>
-                <input
+                <select
                   required
-                  value={courseTr}
-                  onChange={(event) => setCourseTr(event.target.value)}
+                  disabled={Boolean(createdContentId)}
+                  value={courseSelection}
+                  onChange={(event) =>
+                    setCourseSelection(event.target.value)
+                  }
                   className={inputClass}
-                  placeholder="Soyut Matematik"
-                />
-              </div>
+                >
+                  <option value="">Ders seç</option>
+                  {courses.map((course) => (
+                    <option key={course.value} value={course.value}>
+                      {course.tr}
+                    </option>
+                  ))}
+                </select>
 
-              <div>
-                <label className="text-sm font-medium">
-                  Course name (English)
-                </label>
-                <input
-                  required
-                  value={courseEn}
-                  onChange={(event) => setCourseEn(event.target.value)}
-                  className={inputClass}
-                  placeholder="Abstract Mathematics"
-                />
+                {selectedCourse && (
+                  <p className="mt-2 text-xs text-neutral-500">
+                    İngilizce: {selectedCourse.en}
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="text-sm font-medium">Ders kodu</label>
                 <input
+                  disabled={Boolean(createdContentId)}
                   value={courseCode}
                   onChange={(event) => setCourseCode(event.target.value)}
                   className={inputClass}
@@ -455,6 +617,7 @@ export default function NewContentPage() {
                 <label className="text-sm font-medium">Dönem</label>
                 <input
                   required
+                  disabled={Boolean(createdContentId)}
                   value={semester}
                   onChange={(event) => setSemester(event.target.value)}
                   className={inputClass}
@@ -466,6 +629,7 @@ export default function NewContentPage() {
                 <label className="text-sm font-medium">Veriliş tarihi</label>
                 <input
                   required
+                  disabled={Boolean(createdContentId)}
                   type="date"
                   value={assignedAt}
                   onChange={(event) => setAssignedAt(event.target.value)}
@@ -478,6 +642,7 @@ export default function NewContentPage() {
                   Son teslim tarihi
                 </label>
                 <input
+                  disabled={Boolean(createdContentId)}
                   type="date"
                   value={dueDate}
                   onChange={(event) => setDueDate(event.target.value)}
@@ -488,6 +653,7 @@ export default function NewContentPage() {
               <div>
                 <label className="text-sm font-medium">Ödev durumu</label>
                 <select
+                  disabled={Boolean(createdContentId)}
                   value={assignmentStatus}
                   onChange={(event) =>
                     setAssignmentStatus(
@@ -503,6 +669,69 @@ export default function NewContentPage() {
                   <option value="in-progress">Devam ediyor</option>
                   <option value="completed">Tamamlandı</option>
                 </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="text-sm font-medium">
+                  Ödev PDF dosyası
+                </label>
+
+                <div className="mt-2 rounded-xl border border-dashed border-black/[0.15] p-5 dark:border-white/[0.15]">
+                  {!pdfFile ? (
+                    <label className="flex cursor-pointer flex-col items-center gap-3 text-center">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#a7e4c1]/15 text-[#6aaf86]">
+                        <FileUp className="h-6 w-6" />
+                      </span>
+                      <span className="text-sm font-medium">
+                        PDF dosyası seç
+                      </span>
+                      <span className="text-xs text-neutral-500">
+                        PDF formatı · Maksimum 4 MB
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        disabled={Boolean(createdContentId)}
+                        className="sr-only"
+                        onChange={(event) =>
+                          handlePdfChange(event.target.files?.[0] ?? null)
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#a7e4c1]/15 text-[#6aaf86]">
+                          <FileText className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {pdfFile.name}
+                          </p>
+                          <p className="text-xs text-neutral-500">
+                            {(pdfFile.size / 1024 / 1024).toFixed(2)} MB
+                          </p>
+                        </div>
+                      </div>
+
+                      {!createdContentId && (
+                        <button
+                          type="button"
+                          onClick={() => setPdfFile(null)}
+                          className="rounded-lg p-2 text-neutral-500 transition hover:bg-red-500/10 hover:text-red-500"
+                          aria-label="PDF dosyasını kaldır"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <p className="mt-2 text-xs text-neutral-500">
+                  PDF, ödev kaydedildikten sonra özel Blob deposuna yüklenir.
+                  Yayınlanan ödevlerin dosyaları ziyaretçiler tarafından indirilebilir.
+                </p>
               </div>
             </div>
           </section>
@@ -605,8 +834,8 @@ export default function NewContentPage() {
         <section className={sectionClass}>
           <h2 className="font-semibold">İçerik metni</h2>
           <p className="mt-1 text-xs text-neutral-500">
-            Şimdilik metin içeriği destekleniyor. Daha sonra dosya ve diğer
-            içerik bloklarını ekleyeceğiz.
+            Türkçe ve İngilizce içerik metinlerini buraya girebilirsin.
+            Ödev PDF dosyaları ayrıca yüklenebilir.
           </p>
 
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -616,6 +845,7 @@ export default function NewContentPage() {
               </label>
               <textarea
                 required
+                disabled={Boolean(createdContentId)}
                 value={bodyTr}
                 onChange={(event) => setBodyTr(event.target.value)}
                 className={inputClass}
@@ -630,6 +860,7 @@ export default function NewContentPage() {
               </label>
               <textarea
                 required
+                disabled={Boolean(createdContentId)}
                 value={bodyEn}
                 onChange={(event) => setBodyEn(event.target.value)}
                 className={inputClass}
@@ -645,6 +876,7 @@ export default function NewContentPage() {
                 Etiketler (Türkçe)
               </label>
               <input
+                disabled={Boolean(createdContentId)}
                 value={tagsTr}
                 onChange={(event) => setTagsTr(event.target.value)}
                 className={inputClass}
@@ -660,6 +892,7 @@ export default function NewContentPage() {
                 Tags (English)
               </label>
               <input
+                disabled={Boolean(createdContentId)}
                 value={tagsEn}
                 onChange={(event) => setTagsEn(event.target.value)}
                 className={inputClass}
@@ -683,7 +916,7 @@ export default function NewContentPage() {
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || Boolean(createdContentId)}
               onClick={() => setPublicationStatus("DRAFT")}
               className={`inline-flex h-11 items-center gap-2 rounded-xl border px-5 text-sm font-medium transition disabled:opacity-50 ${
                 publicationStatus === "DRAFT"
@@ -696,7 +929,7 @@ export default function NewContentPage() {
 
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || Boolean(createdContentId)}
               onClick={() => setPublicationStatus("PUBLISHED")}
               className={`inline-flex h-11 items-center gap-2 rounded-xl border px-5 text-sm font-medium transition disabled:opacity-50 ${
                 publicationStatus === "PUBLISHED"
@@ -713,7 +946,11 @@ export default function NewContentPage() {
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1d3930] px-5 text-sm font-medium text-white transition hover:bg-[#294b3e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#a7e4c1] dark:text-[#14271e]"
             >
               <Save className="h-4 w-4" />
-              {loading ? "Kaydediliyor..." : "Kaydet"}
+              {loading
+                ? "Kaydediliyor..."
+                : createdContentId
+                  ? "PDF yüklemesini yeniden dene"
+                  : "Kaydet"}
             </button>
           </div>
         </section>

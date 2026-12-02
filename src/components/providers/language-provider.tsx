@@ -5,7 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -22,15 +22,31 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 );
 
 const STORAGE_KEY = "gorkem-portfolio-language";
+const LANGUAGE_CHANGE_EVENT = "gorkem-language-change";
 
-function getInitialLanguage(): Language {
-  if (typeof window === "undefined") {
-    return "tr";
-  }
-
+function getSnapshot(): Language {
   const savedLanguage = localStorage.getItem(STORAGE_KEY);
 
   return savedLanguage === "en" ? "en" : "tr";
+}
+
+function getServerSnapshot(): Language {
+  return "tr";
+}
+
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(LANGUAGE_CHANGE_EVENT, callback);
+
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(LANGUAGE_CHANGE_EVENT, callback);
+  };
+}
+
+function saveLanguage(language: Language) {
+  localStorage.setItem(STORAGE_KEY, language);
+  window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
 }
 
 export default function LanguageProvider({
@@ -38,19 +54,19 @@ export default function LanguageProvider({
 }: {
   children: ReactNode;
 }) {
-  const [language, setLanguageState] = useState<Language>(
-    getInitialLanguage
+  const language = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot
   );
 
   const setLanguage = useCallback((nextLanguage: Language) => {
-    setLanguageState(nextLanguage);
-    localStorage.setItem(STORAGE_KEY, nextLanguage);
+    saveLanguage(nextLanguage);
   }, []);
 
   const toggleLanguage = useCallback(() => {
-    const nextLanguage = language === "tr" ? "en" : "tr";
-    setLanguage(nextLanguage);
-  }, [language, setLanguage]);
+    saveLanguage(language === "tr" ? "en" : "tr");
+  }, [language]);
 
   return (
     <LanguageContext.Provider
@@ -69,9 +85,7 @@ export function useLanguage() {
   const context = useContext(LanguageContext);
 
   if (!context) {
-    throw new Error(
-      "useLanguage must be used inside a LanguageProvider."
-    );
+    throw new Error("useLanguage must be used inside a LanguageProvider.");
   }
 
   return context;

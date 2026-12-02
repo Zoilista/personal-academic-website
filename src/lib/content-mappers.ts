@@ -128,7 +128,7 @@ export function mapContentToAssignment(
     status: payload.status,
     files: record.files.map((file) => ({
       name: file.name,
-      url: file.url,
+      url: `/api/assignments/${encodeURIComponent(record.slug)}/files/${encodeURIComponent(file.id)}`,
       type: file.type.toLowerCase() as
         | "pdf"
         | "code"
