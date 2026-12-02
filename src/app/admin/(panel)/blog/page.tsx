@@ -1,7 +1,6 @@
 
 import Link from "next/link";
 import {
-  ArrowUpRight,
   BookOpen,
   FileText,
   Plus,
@@ -9,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
+import BlogActions from "./blog-actions";
 
 function getTurkishTitle(value: unknown, fallback: string) {
   if (!value || typeof value !== "object") return fallback;
@@ -395,13 +395,7 @@ async function BlogContent({
                     </div>
                   </div>
 
-                  <Link
-                    href={`/admin/content/${post.id}/edit`}
-                    className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 transition hover:border-gray-300 hover:bg-white"
-                  >
-                    Düzenle
-                    <ArrowUpRight size={14} />
-                  </Link>
+                  <BlogActions contentId={post.id} />
                 </div>
               );
             })}

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
+import ResearchActions from "./research-actions";
 
 const statusLabels: Record<string, string> = {
   DRAFT: "Taslak",
@@ -82,9 +83,12 @@ async function ResearchContent({
   });
 
   const total = counts.reduce((sum, item) => sum + item._count._all, 0);
-  const published = counts.find((item) => item.status === "PUBLISHED")?._count._all ?? 0;
-  const drafts = counts.find((item) => item.status === "DRAFT")?._count._all ?? 0;
-  const archived = counts.find((item) => item.status === "ARCHIVED")?._count._all ?? 0;
+  const published =
+    counts.find((item) => item.status === "PUBLISHED")?._count._all ?? 0;
+  const drafts =
+    counts.find((item) => item.status === "DRAFT")?._count._all ?? 0;
+  const archived =
+    counts.find((item) => item.status === "ARCHIVED")?._count._all ?? 0;
 
   return (
     <div className="space-y-8">
@@ -220,14 +224,8 @@ async function ResearchContent({
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <Link
-                    href={`/admin/content/${content.id}/edit`}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-black/[0.08] px-3 text-xs font-medium transition hover:border-[#6aaf86] dark:border-white/[0.1]"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Düzenle
-                  </Link>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <ResearchActions contentId={content.id} />
 
                   <Link
                     href={`/research/${content.slug}`}

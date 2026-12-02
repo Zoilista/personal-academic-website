@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -39,11 +40,7 @@ const contentTypes = [
 ];
 
 const courses = [
-  {
-    value: "analysis-1",
-    tr: "Analiz 1",
-    en: "Calculus I",
-  },
+  { value: "analysis-1", tr: "Analiz 1", en: "Calculus I" },
   {
     value: "abstract-mathematics-1",
     tr: "Soyut Matematik 1",
@@ -64,11 +61,7 @@ const courses = [
     tr: "Temel Bilgisayar Teknolojileri",
     en: "Basic Computer Technologies",
   },
-  {
-    value: "geometry-1",
-    tr: "Geometri 1",
-    en: "Geometry I",
-  },
+  { value: "geometry-1", tr: "Geometri 1", en: "Geometry I" },
   {
     value: "introduction-to-university-life",
     tr: "Üniversite Hayatına Giriş",
@@ -347,6 +340,11 @@ export default function NewContentPage() {
           return;
         }
 
+        if (pdfFile.size === 0) {
+          setError("Seçtiğin PDF dosyası boş.");
+          return;
+        }
+
         if (pdfFile.size > MAX_FILE_SIZE) {
           setError("PDF dosyası en fazla 4 MB olabilir.");
           return;
@@ -387,18 +385,24 @@ export default function NewContentPage() {
           );
         }
 
-        if (typeof result.id !== "string" || !result.id) {
+        // API yanıtı { message, content: { id, slug, type, status } }
+        // şeklinde olduğu için ID result.content.id üzerinden alınmalı.
+        const newContentId = result.content?.id;
+
+        if (
+          typeof newContentId !== "string" ||
+          !newContentId
+        ) {
           throw new Error(
             "İçerik oluşturuldu ancak sunucudan içerik kimliği alınamadı."
           );
         }
 
-        contentId = result.id;
-        setCreatedContentId(contentId);
+        contentId = newContentId;
+        setCreatedContentId(newContentId);
       }
 
       if (type === "ASSIGNMENT" && pdfFile) {
-        // TypeScript: contentId burada kesin olarak string olmalı.
         if (!contentId) {
           throw new Error("İçerik kimliği alınamadı.");
         }
@@ -905,7 +909,9 @@ export default function NewContentPage() {
           </div>
         </section>
 
-        <section className={`${sectionClass} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}>
+        <section
+          className={`${sectionClass} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}
+        >
           <div>
             <p className="text-sm font-medium">Yayın ayarları</p>
             <p className="mt-1 text-xs text-neutral-500">

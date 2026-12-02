@@ -11,13 +11,21 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return "Bilinmeyen sunucu hatası.";
+}
+
 export async function POST(
   request: Request,
   { params }: RouteContext
 ) {
-  await requireAdmin();
-
   try {
+    await requireAdmin();
+
     const { id } = await params;
 
     const content = await prisma.content.findFirst({
@@ -56,7 +64,10 @@ export async function POST(
 
     if (file.size === 0 || file.size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { error: "PDF dosyası boş olamaz ve 4 MB sınırını aşamaz." },
+        {
+          error:
+            "PDF dosyası boş olamaz ve 4 MB sınırını aşamaz.",
+        },
         { status: 400 }
       );
     }
@@ -74,7 +85,10 @@ export async function POST(
 
     if (!isPdf) {
       return NextResponse.json(
-        { error: "Dosyanın geçerli bir PDF olduğundan emin ol." },
+        {
+          error:
+            "Dosyanın geçerli bir PDF olduğundan emin ol.",
+        },
         { status: 400 }
       );
     }
@@ -108,17 +122,24 @@ export async function POST(
         { status: 201 }
       );
     } catch (error) {
-await del(blob.url).catch((cleanupError) =>
-  console.error("Blob cleanup error:", cleanupError),
-);
+      await del(blob.url).catch((cleanupError) => {
+        console.error(
+          "Blob cleanup error:",
+          cleanupError
+        );
+      });
 
       throw error;
     }
   } catch (error) {
     console.error("Assignment file upload error:", error);
 
+    const details = getErrorMessage(error);
+
     return NextResponse.json(
-      { error: "PDF yüklenirken bir hata oluştu." },
+      {
+        error: `PDF yükleme hatası: ${details}`,
+      },
       { status: 500 }
     );
   }

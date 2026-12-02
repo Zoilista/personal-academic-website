@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Clock3,
   Download,
+  ExternalLink,
   FileCode2,
   FileText,
   GraduationCap,
@@ -48,6 +49,9 @@ const copy = {
     dueDate: "Son teslim tarihi",
     completed: "Tamamlanma tarihi",
     technologies: "Kullanılan teknolojiler",
+    preview: "PDF önizlemesi",
+    download: "PDF İndir",
+    openNewTab: "Yeni sekmede aç",
     footer: "Tüm hakları saklıdır.",
   },
   en: {
@@ -67,6 +71,9 @@ const copy = {
     dueDate: "Due date",
     completed: "Completed",
     technologies: "Technologies",
+    preview: "PDF preview",
+    download: "Download PDF",
+    openNewTab: "Open in new tab",
     footer: "All rights reserved.",
   },
 };
@@ -150,52 +157,90 @@ export default function AssignmentDetailContent({
                   <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     {t.resources}
                   </p>
+
                   <h2 className="mt-3 text-2xl font-semibold tracking-tight">
                     {t.files}
                   </h2>
                 </div>
 
-                <div className="space-y-3">
-                  {assignment.files.map((file) => (
-                    <a
-                      key={file.url}
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between gap-4 rounded-xl border border-border p-4 transition-colors hover:border-accent/50 hover:bg-secondary/30"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                          {file.type === "code" ? (
-                            <FileCode2
-                              size={18}
-                              className="text-muted-foreground"
-                            />
-                          ) : (
-                            <FileText
-                              size={18}
-                              className="text-muted-foreground"
-                            />
-                          )}
+                <div className="space-y-8">
+                  {assignment.files.map((file) => {
+                    const isPdf = file.type === "pdf";
+                    const downloadUrl = `${file.url}?download=1`;
+
+                    return (
+                      <div
+                        key={file.url}
+                        className="overflow-hidden rounded-xl border border-border"
+                      >
+                        <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
+                              {file.type === "code" ? (
+                                <FileCode2
+                                  size={18}
+                                  className="text-muted-foreground"
+                                />
+                              ) : (
+                                <FileText
+                                  size={18}
+                                  className="text-muted-foreground"
+                                />
+                              )}
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium">
+                                {file.name}
+                              </p>
+
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {file.type.toUpperCase()}
+                                {file.size ? ` · ${file.size}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap gap-2">
+                            {isPdf && (
+                              <a
+                                href={file.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+                              >
+                                <ExternalLink size={15} />
+                                {t.openNewTab}
+                              </a>
+                            )}
+
+                            <a
+                              href={isPdf ? downloadUrl : file.url}
+                              download={file.name}
+                              className="inline-flex items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-80"
+                            >
+                              <Download size={15} />
+                              {isPdf ? t.download : t.download}
+                            </a>
+                          </div>
                         </div>
 
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">
-                            {file.name}
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {file.type.toUpperCase()}
-                            {file.size ? ` · ${file.size}` : ""}
-                          </p>
-                        </div>
+                        {isPdf && (
+                          <div className="border-t border-border bg-secondary/20 p-3 sm:p-4">
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              {t.preview}
+                            </p>
+
+                            <iframe
+                              src={file.url}
+                              title={file.name}
+                              className="h-[520px] w-full rounded-lg border border-border bg-white sm:h-[700px]"
+                            />
+                          </div>
+                        )}
                       </div>
-
-                      <Download
-                        size={17}
-                        className="shrink-0 text-muted-foreground"
-                      />
-                    </a>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             )}

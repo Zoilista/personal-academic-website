@@ -18,6 +18,9 @@ export async function GET(
 ) {
   try {
     const { slug, fileId } = await params;
+    const url = new URL(request.url);
+    const shouldDownload =
+      url.searchParams.get("download") === "1";
 
     const file = await prisma.contentFile.findFirst({
       where: {
@@ -89,12 +92,15 @@ export async function GET(
     }
 
     const safeName = file.name.replace(/["\\\r\n]/g, "_");
+    const disposition = shouldDownload
+      ? "attachment"
+      : "inline";
 
     return new NextResponse(result.stream, {
       status: result.statusCode,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="document.pdf"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+        "Content-Disposition": `${disposition}; filename="document.pdf"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
         "X-Content-Type-Options": "nosniff",
         ETag: result.blob.etag,
         "Cache-Control": "private, no-cache",
@@ -104,7 +110,7 @@ export async function GET(
     console.error("Assignment PDF download error:", error);
 
     return NextResponse.json(
-      { error: "PDF indirilirken bir hata oluştu." },
+      { error: "PDF dosyası alınırken bir hata oluştu." },
       { status: 500 }
     );
   }
