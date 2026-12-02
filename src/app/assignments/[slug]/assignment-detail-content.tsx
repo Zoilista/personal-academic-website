@@ -217,10 +217,10 @@ export default function AssignmentDetailContent({
                             <a
                               href={isPdf ? downloadUrl : file.url}
                               download={file.name}
-                              className="inline-flex items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-80"
+                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#a7e4c1] bg-[#a7e4c1] px-4 py-2 text-sm font-semibold text-[#1d3930] transition-colors hover:border-[#95d8b2] hover:bg-[#95d8b2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a7e4c1] focus-visible:ring-offset-2"
                             >
                               <Download size={15} />
-                              {isPdf ? t.download : t.download}
+                              {t.download}
                             </a>
                           </div>
                         </div>
